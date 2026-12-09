@@ -1,0 +1,20 @@
+name: Build and test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app
+      - name: Run integration tests
+        run: |
+          xcodebuild -project Runs.xcodeproj -scheme Runs -destination 'platform=macOS' \
+            -derivedDataPath "${RUNNER_TEMP}/RunsBuild" -only-testing:RunsTests test

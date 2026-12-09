@@ -1,0 +1,10 @@
+included:
+  - Runs
+  - Kit
+  - Modules
+  - Tests
+
+only_rules:
+  - duplicate_imports
+  - trailing_newline
+  - trailing_whitespace

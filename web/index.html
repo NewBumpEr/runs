@@ -1,0 +1,943 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Runs shows which processes are listening on your local TCP ports, right from the macOS menu bar.">
+  <meta name="theme-color" content="#f8f9f5">
+  <meta name="color-scheme" content="light dark">
+  <title>Runs — Know what’s running.</title>
+  <link rel="icon" sizes="32x32" href="favicon.ico">
+  <link rel="apple-touch-icon" href="public/runs-icon.png">
+  <link rel="stylesheet" href="showcase.css">
+  <script defer src="showcase.js"></script>
+  <script>
+    const systemTheme = matchMedia("(prefers-color-scheme: dark)");
+    const themes = ["system", "light", "dark"];
+    let theme = "system";
+    try {
+      const savedTheme = localStorage.getItem("runs-theme");
+      if (themes.includes(savedTheme)) theme = savedTheme;
+    } catch {}
+
+    function applyTheme() {
+      const resolved = theme === "system" ? (systemTheme.matches ? "dark" : "light") : theme;
+      document.documentElement.dataset.theme = resolved;
+      document.documentElement.dataset.themePreference = theme;
+      document.querySelector('meta[name="color-scheme"]').content = resolved;
+      document.querySelector('meta[name="theme-color"]').content = resolved === "dark" ? "#101713" : "#f8f9f5";
+    }
+
+    applyTheme();
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f8f9f5;
+      --ink: #17231d;
+      --muted: #4e5e54;
+      --line: #dce5dc;
+      --green: #165737;
+      --headline-accent-start: #12392a;
+      --headline-accent-end: #438d54;
+      --cta: #222823;
+      --cta-hover: #34443a;
+      --cta-ink: #fff;
+      --surface: #fff;
+      --surface-hover: #edf4ed;
+      --panel: #edf3eb;
+      --chip: #e2eee2;
+      --nav-surface: #f8faf5e8;
+      --accent: #165737;
+      --accent-hover: #10432a;
+      --accent-ink: #fff;
+      --focus: #2b7c4c;
+      --content: 1040px;
+      --column-gap: 14px;
+      --page-gutter: 64px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --paper: #101713;
+      --ink: #f0f7f1;
+      --muted: #acc0b2;
+      --line: #324237;
+      --green: #84d9a1;
+      --headline-accent-start: #78d6a5;
+      --headline-accent-end: #c4ee98;
+      --cta: #e6f4e9;
+      --cta-hover: #caf0d6;
+      --cta-ink: #14251b;
+      --surface: #19241d;
+      --surface-hover: #23342a;
+      --panel: #15241d;
+      --chip: #21382b;
+      --nav-surface: #17231cea;
+      --accent: #8fe1a9;
+      --accent-hover: #b0f1c2;
+      --accent-ink: #10251a;
+      --focus: #84d9a1;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { background: var(--paper); }
+    body {
+      margin: 0;
+      padding-left: env(safe-area-inset-left, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
+      background: var(--paper);
+      color: var(--ink);
+    }
+    img { display: block; max-width: 100%; height: auto; }
+    a { color: inherit; }
+    :is(a, button, summary, input):focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+    h1, h2, h3, p, figure { margin: 0; }
+    h1, h2 { text-wrap: balance; }
+    [id] { scroll-margin-top: calc(94px + env(safe-area-inset-top, 0px)); }
+
+    .wrap { width: min(var(--content), calc(100% - var(--page-gutter))); margin-inline: auto; }
+    .site-header {
+      --status-inset: env(safe-area-inset-top, 0px);
+      position: sticky;
+      top: 0;
+      z-index: 4;
+      padding-block: calc(12px + var(--status-inset)) 12px;
+      background: linear-gradient(var(--paper) var(--status-inset), transparent var(--status-inset));
+    }
+    .header-inner, .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .header-inner {
+      position: relative;
+      min-height: 58px;
+      padding: 4px 0;
+      border: 1px solid transparent;
+      border-radius: 30px;
+      transition: padding 280ms ease, background-color 220ms ease,
+                  border-color 220ms ease, box-shadow 220ms ease;
+    }
+    .site-header.is-scrolled .header-inner {
+      padding: 4px 8px 4px 13px;
+      border-color: var(--line);
+      background: var(--nav-surface);
+      box-shadow: 0 3px 14px #0000000c;
+      backdrop-filter: blur(20px);
+    }
+    .brand {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      font-size: 20px;
+      font-weight: 720;
+      letter-spacing: -.04em;
+      text-decoration: none;
+    }
+    .nav {
+      position: absolute;
+      left: 50%;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      transform: translateX(-50%);
+    }
+    .nav-tools { display: flex; align-items: center; gap: 5px; }
+    .nav a, .footer-links a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 580;
+      text-decoration: none;
+    }
+    .nav a { min-height: 40px; padding-inline: 13px; border-radius: 24px; }
+    .nav a:hover, .theme-toggle:hover, .menu-toggle:hover { background: var(--surface-hover); color: var(--ink); }
+    .footer-links a:hover { color: var(--green); text-decoration: underline; }
+    .theme-toggle, .menu-toggle {
+      display: grid;
+      width: 44px;
+      height: 44px;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .mobile-nav { display: none; }
+    .menu-toggle { transition: background-color 180ms ease; }
+    .menu-toggle[aria-expanded="true"] { background: var(--surface-hover); }
+    .menu-icon { position: relative; width: 20px; height: 20px; }
+    .menu-icon::before, .menu-icon::after {
+      position: absolute;
+      top: 9px;
+      inset-inline: 1px;
+      height: 2px;
+      border-radius: 2px;
+      background: currentColor;
+      transition: transform 230ms cubic-bezier(.2, .8, .25, 1);
+      content: "";
+    }
+    .menu-icon::before { transform: translateY(-3px); }
+    .menu-icon::after { transform: translateY(3px); }
+    .menu-toggle[aria-expanded="true"] .menu-icon::before { transform: rotate(45deg); }
+    .menu-toggle[aria-expanded="true"] .menu-icon::after { transform: rotate(-45deg); }
+    .mobile-links {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      display: grid;
+      width: min(238px, 100%);
+      padding: 7px;
+      border: 1px solid var(--line);
+      border-radius: 17px;
+      background: var(--surface);
+      box-shadow: 0 12px 26px #0002;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-7px);
+      transition: opacity 180ms ease, transform 230ms cubic-bezier(.2, .8, .25, 1),
+                  visibility 0s linear 230ms;
+    }
+    .menu-toggle[aria-expanded="true"] + .mobile-links {
+      opacity: 1;
+      visibility: visible;
+      transform: none;
+      transition-delay: 0s;
+    }
+    .mobile-links a { padding: 11px 12px; border-radius: 11px; font-size: 15px; text-decoration: none; }
+    .mobile-links a:hover { background: var(--surface-hover); }
+
+    .symbol {
+      display: block;
+      flex: none;
+      width: 18px;
+      height: 18px;
+      object-fit: contain;
+      filter: brightness(0);
+    }
+    .theme-icon { display: none; }
+    [data-theme-preference="system"] .theme-icon-system,
+    [data-theme-preference="light"] .theme-icon-light,
+    [data-theme-preference="dark"] .theme-icon-dark { display: block; }
+    .primary .symbol, [data-theme="dark"] :is(.theme-toggle, .mobile-nav, .menu-bar) .symbol {
+      filter: brightness(0) invert(1);
+    }
+    [data-theme="dark"] .primary .symbol { filter: brightness(0); }
+
+    .hero { padding: clamp(44px, 6vw, 74px) 0 0; text-align: center; }
+    h1 {
+      font-size: clamp(39px, 7.2vw, 82px);
+      line-height: 1.02;
+      font-weight: 700;
+      letter-spacing: -.042em;
+    }
+    .hero-title-line {
+      display: block;
+      width: fit-content;
+      max-width: 100%;
+      margin-inline: auto;
+      padding-block-end: .12em;
+    }
+    @media (forced-colors: none) {
+      @supports (background-clip: text) {
+        .hero-title-line {
+          background-image: linear-gradient(105deg, var(--ink), var(--headline-accent-start) 36%, var(--headline-accent-end));
+          background-clip: text;
+          color: transparent;
+        }
+      }
+    }
+    .availability {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 16px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 560;
+    }
+    .availability .symbol { width: 15px; height: 15px; }
+    .hero-copy {
+      max-width: 490px;
+      margin: 25px auto 0;
+      color: var(--muted);
+      font-size: clamp(17px, 2vw, 20px);
+      line-height: 1.55;
+      text-wrap: pretty;
+    }
+    .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 26px; }
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 11px;
+      min-height: 48px;
+      padding: 11px 20px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface);
+      font-size: 15px;
+      font-weight: 640;
+      text-decoration: none;
+      transition: background-color 160ms ease-out, border-color 160ms ease-out;
+    }
+    .button .symbol-download { opacity: .8; transition: opacity 160ms ease-out; }
+    .button:is(:hover, :focus-visible) .symbol-download { opacity: 1; }
+    .nav a { transition: background-color 180ms ease, color 180ms ease; }
+    .button:is(:hover, :focus-visible) { background: var(--surface-hover); }
+    .actions .primary { --accent: var(--cta); --accent-hover: var(--cta-hover); --accent-ink: var(--cta-ink); }
+    [data-theme="dark"] :is(.button:not(.primary), .availability) .symbol { filter: brightness(0) invert(1); }
+    .button.primary { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+    .button.primary:is(:hover, :focus-visible) { border-color: var(--accent-hover); background: var(--accent-hover); }
+    .button.nav-download { min-height: 42px; padding: 8px 15px; border-radius: 24px; font-size: 14px; }
+    .button.nav-download .symbol { width: 15px; height: 15px; }
+    .showcase {
+      position: relative;
+      isolation: isolate;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 390px));
+      grid-template-areas: "secondary primary";
+      justify-content: center;
+      align-items: start;
+      gap: clamp(16px, 4vw, 46px);
+      width: 100%;
+      margin: 36px auto 0;
+      overflow: hidden;
+      padding: 49px clamp(24px, 7vw, 100px) clamp(28px, 3.5vw, 40px);
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      background: #53766a;
+    }
+    .showcase::before {
+      position: absolute;
+      inset: 0;
+      z-index: -3;
+      background: url("public/showcase-wallpaper.webp") center / cover no-repeat;
+      content: "";
+    }
+    .showcase-sun {
+      position: absolute;
+      top: calc(30px + 3%);
+      left: 3.5%;
+      z-index: -2;
+      width: clamp(66px, 12%, 124px);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: #e4e3cd;
+      pointer-events: none;
+    }
+    .showcase-hills {
+      position: absolute;
+      inset: 0 -7% -6%;
+      background: center / cover no-repeat;
+      pointer-events: none;
+    }
+    .showcase-hills-far {
+      z-index: -2;
+      background-image: url("public/showcase-hills-far.webp");
+    }
+    .showcase-hills-near {
+      z-index: -1;
+      background-image: url("public/showcase-hills-near.webp");
+    }
+    [data-theme="dark"] :is(.showcase-sun, .showcase-hills), [data-theme="dark"] .showcase::before {
+      filter: brightness(.63) saturate(.85);
+    }
+    .menu-bar {
+      position: absolute;
+      inset: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 9px;
+      height: 30px;
+      padding-inline: 14px;
+      border-bottom: 1px solid #0b1e251f;
+      background: #f5faf4a8;
+      color: #15201f;
+      font: 500 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      backdrop-filter: blur(15px);
+    }
+    [data-theme="dark"] .menu-bar {
+      border-color: #ffffff1f;
+      background: #172424b8;
+      color: #f3f6f5;
+    }
+    .os-menu, .os-status { display: flex; align-items: center; gap: 15px; }
+    .os-status { gap: 12px; }
+    .os-menu strong { font-weight: 720; }
+    .menu-bar .symbol { width: 15px; height: 15px; }
+    .menu-bar .symbol-battery { width: 22px; }
+    .showcase-toggle, .wallpaper-toggle {
+      display: grid;
+      width: 38px;
+      height: 28px;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+    }
+    .wallpaper-toggle { width: 28px; }
+    .wallpaper-toggle::before {
+      width: 9px;
+      height: 11px;
+      border-inline: 2px solid currentColor;
+      content: "";
+    }
+    .showcase[data-wallpaper-motion="paused"] .wallpaper-toggle::before {
+      border: 0;
+      background: currentColor;
+      clip-path: polygon(0 0, 100% 50%, 0 100%);
+    }
+    .wallpaper-toggle[hidden] { display: none; }
+    .wallpaper-toggle:hover,
+    .showcase-toggle:is([aria-expanded="true"], :hover) { background: #21363821; }
+    :is(.showcase-toggle, .wallpaper-toggle):focus-visible { outline-offset: -2px; }
+    .menu-bar .symbol-runs { width: 19px; height: 16px; }
+    [data-theme="dark"] :is(.wallpaper-toggle:hover, .showcase-toggle[aria-expanded="true"], .showcase-toggle:hover) { background: #ffffff24; }
+    .screenshot {
+      position: relative;
+      width: 100%;
+      border: 1px solid #1b372d42;
+      border-radius: clamp(8px, 1.5vw, 16px);
+      box-shadow: 0 22px 40px #0e222664, 0 3px 8px #1121213a;
+    }
+    .screenshot-light { grid-area: primary; }
+    .screenshot-dark { grid-area: secondary; margin-top: 30px; border-color: #ffffff3d; }
+    [data-theme="dark"] .screenshot-dark { grid-area: primary; margin-top: 0; }
+    [data-theme="dark"] .screenshot-light { grid-area: secondary; margin-top: 30px; }
+    .showcase .screenshot[hidden] { display: block; visibility: hidden; }
+
+    .features { padding: clamp(64px, 9vw, 106px) 0; }
+    h2 { font-size: clamp(33px, 5vw, 54px); line-height: 1.04; letter-spacing: -.042em; }
+    .features h2 { max-width: 680px; }
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--column-gap);
+      margin-top: 28px;
+    }
+    .feature-card {
+      padding: clamp(20px, 3vw, 29px);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--surface);
+    }
+    .feature-icon {
+      display: grid;
+      width: 38px;
+      height: 38px;
+      margin-bottom: 12px;
+      place-items: center;
+      border-radius: 10px;
+      background: var(--chip);
+      color: var(--green);
+    }
+    .section-icon { width: 21px; height: 21px; filter: brightness(0) saturate(100%) invert(25%) sepia(32%) saturate(1179%) hue-rotate(95deg); }
+    [data-theme="dark"] .section-icon { filter: brightness(0) saturate(100%) invert(83%) sepia(23%) saturate(590%) hue-rotate(77deg); }
+    .feature-card h3 { margin-bottom: 9px; font-size: 20px; letter-spacing: -.035em; }
+    .feature-card p { color: var(--muted); line-height: 1.65; }
+
+    .about { padding-bottom: clamp(64px, 8vw, 92px); }
+    .about > h2 {
+      margin-inline: auto;
+      font-size: clamp(34px, 4vw, 46px);
+      text-align: center;
+    }
+    .about > h2 span { display: block; }
+    .about-intro {
+      max-width: 650px;
+      margin: 18px auto 0;
+      color: var(--muted);
+      line-height: 1.65;
+      text-align: center;
+      text-wrap: balance;
+    }
+    .about-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 24px var(--column-gap);
+      margin-top: 36px;
+      padding-top: 26px;
+      border-top: 1px solid var(--line);
+    }
+    .about-grid .section-icon { width: 24px; height: 24px; margin-bottom: 16px; opacity: .8; }
+    .about-grid .about-lock { color: #566b5c; filter: none; opacity: 1; }
+    [data-theme="dark"] .about-grid .about-lock { color: #a7c2ae; }
+    .about-grid h3 { margin-bottom: 8px; font-size: 16px; }
+    .about-grid p { color: var(--muted); font-size: 14px; line-height: 1.65; }
+
+    .faq { margin-bottom: clamp(32px, 5vw, 64px); }
+    .faq a { text-decoration-color: var(--focus); text-underline-offset: 3px; }
+    .faq a:hover { color: var(--green); }
+
+    .faq {
+      display: grid;
+      grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+      align-items: start;
+      gap: clamp(25px, 6vw, 76px);
+      padding: clamp(24px, 5vw, 54px);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background: var(--panel);
+    }
+    .faq-list {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--surface);
+    }
+    .faq-item + .faq-item { border-top: 1px solid var(--line); }
+    .faq-item h3 { font: inherit; }
+    .faq-question {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      width: 100%;
+      min-height: 58px;
+      padding: 14px 19px;
+      border: 0;
+      border-radius: 12px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-weight: 650;
+      line-height: 1.35;
+      text-align: left;
+      cursor: pointer;
+    }
+    .faq-question:hover { background: var(--surface-hover); }
+    .faq-question[aria-expanded="true"] { color: var(--green); }
+    .faq-question:focus-visible { outline-offset: -3px; }
+    .faq-indicator { position: relative; flex: none; width: 16px; height: 16px; color: var(--green); }
+    .faq-indicator::before, .faq-indicator::after {
+      position: absolute;
+      top: 7px;
+      inset-inline: 1px;
+      height: 2px;
+      border-radius: 2px;
+      background: currentColor;
+      content: "";
+    }
+    .faq-indicator::after { transform: rotate(90deg); transition: transform 170ms ease; }
+    .faq-question[aria-expanded="true"] .faq-indicator::after { transform: rotate(0); }
+    .faq-answer {
+      display: grid;
+      grid-template-rows: 1fr;
+      opacity: 1;
+      transition: grid-template-rows 240ms ease, opacity 180ms ease;
+    }
+    .faq-answer[inert] { grid-template-rows: 0fr; opacity: 0; }
+    .faq-answer > div { min-height: 0; overflow: hidden; }
+    .faq-answer p { padding: 0 19px 17px; color: var(--muted); line-height: 1.65; }
+
+    .site-footer { padding-bottom: env(safe-area-inset-bottom, 0px); border-top: 1px solid var(--line); }
+    .footer-inner { min-height: 49px; }
+    .footer-links a, .copyright { font-size: 12px; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+    .copyright { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+    .copyright a {
+      display: inline-flex;
+      min-height: 44px;
+      align-items: center;
+      color: var(--ink);
+      text-decoration: none;
+      text-underline-offset: 3px;
+    }
+    .copyright a:is(:hover, :focus-visible) { color: var(--green); text-decoration: underline; }
+
+    @media (max-width: 850px) {
+      .nav a { padding-inline: 9px; }
+    }
+
+    @media (max-width: 720px) {
+      :root { --page-gutter: 36px; }
+      .nav { display: none; }
+      .mobile-nav { display: block; }
+      .os-menu, .os-status { gap: 10px; }
+      .feature-grid, .about-grid { grid-template-columns: 1fr; }
+      .faq { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 620px) {
+      .os-menu-extra, .os-status-extra { display: none; }
+      .showcase {
+        grid-template-columns: minmax(0, 390px);
+        grid-template-areas: "primary";
+        min-height: clamp(228px, 66vw, 300px);
+        margin-top: 32px;
+        padding: 43px 12px 16px;
+        border-radius: 20px;
+      }
+      .showcase .screenshot[hidden],
+      [data-theme="light"] .showcase .screenshot-dark,
+      [data-theme="dark"] .showcase .screenshot-light { display: none; }
+      .showcase-sun { top: 44px; left: 8%; }
+      .menu-bar { padding-inline: 10px; font-size: 12px; }
+      .os-status { gap: 8px; }
+    }
+
+    @media (max-width: 520px) {
+      .header-inner { min-height: 55px; gap: 10px; }
+      .hero .actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        max-width: 360px;
+        margin-inline: auto;
+        gap: 7px;
+      }
+      .hero .actions .button {
+        min-height: 44px;
+        gap: 6px;
+        padding-inline: 5px;
+        font-size: clamp(12px, 3.5vw, 14px);
+        white-space: nowrap;
+      }
+      .hero .actions .symbol { width: 14px; height: 14px; }
+      .footer-inner { flex-wrap: wrap; gap: 0 12px; padding-block: 3px; }
+      .footer-links { gap: 0 14px; }
+    }
+
+    @media (max-width: 380px) {
+      .button.nav-download { min-width: 44px; padding-inline: 8px; }
+      .nav-download-label { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .header-inner, .menu-toggle, .menu-icon::before, .menu-icon::after, .mobile-links,
+      .faq-answer, .faq-indicator::after, .button, .button .symbol, .nav a { transition: none; }
+    }
+  </style>
+</head>
+<body id="top">
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top">
+        <img src="public/runs-icon.png" width="36" height="36" alt="">
+        Runs
+      </a>
+      <nav class="nav" aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a href="#about">About</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="nav-tools">
+        <button class="theme-toggle" type="button" aria-label="Switch theme" title="Switch theme">
+          <img class="symbol theme-icon theme-icon-system" src="public/symbols/system.png" width="18" height="18" alt="">
+          <img class="symbol theme-icon theme-icon-light" src="public/symbols/sun.png" width="18" height="18" alt="">
+          <img class="symbol theme-icon theme-icon-dark" src="public/symbols/moon.png" width="18" height="18" alt="">
+        </button>
+        <a class="button primary nav-download" href="https://github.com/NewBumpEr/runs/releases/latest/download/runs.dmg" aria-label="Download Runs for macOS">
+          <img class="symbol symbol-download" src="public/symbols/download.png" width="18" height="18" alt="">
+          <span class="nav-download-label">Download</span>
+        </a>
+        <div class="mobile-nav">
+          <button class="menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobile-links">
+            <span class="menu-icon" aria-hidden="true"></span>
+          </button>
+          <nav class="mobile-links" id="mobile-links" aria-label="Mobile navigation" inert>
+            <a href="#features">Features</a>
+            <a href="#about">About</a>
+            <a href="#faq">FAQ</a>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <h1 id="hero-title" class="hero-title-line">Know what’s running.</h1>
+      <p class="hero-copy">See what’s listening on your Mac, find the process behind a local TCP port, and open it right from Runs.</p>
+      <div class="actions" id="download">
+        <a class="button primary" href="https://github.com/NewBumpEr/runs/releases/latest/download/runs.dmg">
+          <img class="symbol symbol-download" src="public/symbols/download.png" width="18" height="18" alt=""> Get Runs for Mac
+        </a>
+        <a class="button" href="https://github.com/NewBumpEr/Runs">
+          <img class="symbol" src="public/symbols/github.png" width="18" height="18" alt=""> View on GitHub
+        </a>
+      </div>
+      <p class="availability"><img class="symbol" src="public/symbols/apple.png" width="15" height="15" alt=""> Free &amp; open-source for macOS</p>
+      <figure class="showcase" aria-label="Interactive Runs demo in light and dark modes">
+        <div class="showcase-sun" aria-hidden="true"></div>
+        <div class="showcase-hills showcase-hills-far" aria-hidden="true"></div>
+        <div class="showcase-hills showcase-hills-near" aria-hidden="true"></div>
+        <canvas class="showcase-waves" aria-hidden="true" hidden></canvas>
+        <div class="menu-bar">
+          <div class="os-menu" aria-hidden="true">
+            <img class="symbol symbol-apple" src="public/symbols/apple.png" width="15" height="15" alt="">
+            <strong>Finder</strong>
+            <span class="os-menu-extra">File</span>
+            <span class="os-menu-extra">Edit</span>
+            <span class="os-menu-extra">View</span>
+            <span class="os-menu-extra">Go</span>
+            <span class="os-menu-extra">Window</span>
+            <span class="os-menu-extra">Help</span>
+          </div>
+          <div class="os-status">
+            <button type="button" class="wallpaper-toggle" aria-label="Pause background animation" hidden></button>
+            <button type="button" class="showcase-toggle" aria-label="Runs preview windows" aria-expanded="true"
+                    aria-controls="showcase-light showcase-dark" title="Show or hide Runs windows">
+              <img class="symbol symbol-runs" src="public/menu-bar-icon.png" width="19" height="16" alt="">
+            </button>
+            <img class="symbol symbol-battery" src="public/symbols/battery.png" width="22" height="15" alt="">
+            <img class="symbol symbol-wifi" src="public/symbols/wifi.png" width="15" height="15" alt="">
+            <img class="symbol symbol-search os-status-extra" src="public/symbols/search.png" width="15" height="15" alt="">
+            <img class="symbol symbol-control-center os-status-extra" src="public/symbols/control-center.png" width="15" height="15" alt="">
+            <time datetime="2026-12-07T10:24" aria-hidden="true"><span class="os-status-extra">Mon Dec 7 </span>10:24</time>
+          </div>
+        </div>
+        <img id="showcase-light" class="screenshot screenshot-light" src="public/servers-light.webp" width="856" height="920"
+             alt="Runs in light mode, showing local processes, tags, and port numbers." fetchpriority="high">
+        <img id="showcase-dark" class="screenshot screenshot-dark" src="public/servers-dark.webp" width="856" height="920"
+             alt="The same Servers panel in dark mode.">
+      </figure>
+      <template id="demo-panel-template">
+        <section class="demo-panel">
+          <div class="demo-toolbar">
+            <img class="demo-app-icon" src="public/runs-icon.png" width="29" height="29" alt="">
+            <strong>Runs</strong>
+            <div class="demo-toolbar-actions">
+              <button type="button" class="demo-icon-button demo-refresh" aria-label="Refresh servers" title="Refresh servers"><img src="public/symbols/refresh.png" alt=""></button>
+              <button type="button" class="demo-icon-button demo-settings-toggle" aria-label="Settings" title="Settings"><img src="public/symbols/gear.png" alt=""></button>
+              <button type="button" class="demo-icon-button demo-quit" aria-label="Close preview" title="Close preview"><img src="public/symbols/power.png" alt=""></button>
+            </div>
+          </div>
+          <div class="demo-navigation">
+            <button type="button" class="demo-tab" aria-current="page"><img src="public/symbols/servers.png" alt=""> Servers</button>
+          </div>
+          <div class="demo-servers">
+            <label class="demo-search"><img src="public/symbols/search.png" alt=""><input type="search" aria-label="Search servers, ports, or tags" placeholder="Search servers, ports, or tags" autocomplete="off"></label>
+            <div class="demo-list" role="region" aria-label="Local servers" tabindex="0">
+              <div class="demo-rows"></div>
+              <p class="demo-empty" hidden></p>
+            </div>
+          </div>
+          <div class="demo-settings" hidden>
+            <label>Appearance <select name="appearance"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+            <label>Refresh interval <select name="interval"><option value="0">Manual</option><option value="5" selected>5 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option></select></label>
+            <label>Show process IDs <input type="checkbox" name="show-pids" checked></label>
+            <label>Open at login <input type="checkbox" name="open-at-login"></label>
+            <p>These settings apply to this demo.</p>
+          </div>
+          <div class="demo-status"><span class="demo-indicator" aria-hidden="true"></span><span class="demo-count"></span><span aria-hidden="true">·</span><time class="demo-time">10:24</time></div>
+          <span class="demo-announcement" aria-live="polite"></span>
+        </section>
+      </template>
+      <template id="demo-row-template">
+        <article class="demo-row">
+          <div class="demo-row-header">
+            <button type="button" class="demo-row-toggle" aria-expanded="false">
+              <span class="demo-terminal"><img src="public/symbols/terminal.png" alt=""></span>
+              <span class="demo-identity"><strong class="demo-name"></strong><span class="demo-metadata"></span><span class="demo-tags"></span></span>
+              <span class="demo-port"></span><span class="demo-chevron" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="demo-icon-button demo-open"><img src="public/symbols/open-address.png" alt=""></button>
+          </div>
+          <div class="demo-detail" hidden>
+            <dl>
+              <div><dt>Project folder</dt><dd class="demo-folder"></dd></div>
+              <div><dt>Command</dt><dd class="demo-command"></dd></div>
+              <div><dt>Listening address</dt><dd><code class="demo-address"></code></dd></div>
+            </dl>
+            <div class="demo-detail-actions"><button type="button" class="demo-copy">Copy address</button><button type="button" class="demo-edit">Edit name &amp; tags</button><button type="button" class="demo-stop">Stop process</button></div>
+            <form class="demo-edit-form" hidden>
+              <label>Name <input name="server-name" required maxlength="60"></label>
+              <label>Tags <input name="server-tags" maxlength="90" placeholder="Comma-separated"></label>
+              <div class="demo-detail-actions"><button type="submit">Save</button><button type="button" class="demo-cancel-edit">Cancel</button></div>
+            </form>
+            <div class="demo-confirm" hidden><p>Stop this demo process?</p><div class="demo-detail-actions"><button type="button" class="demo-confirm-stop">Stop process</button><button type="button" class="demo-cancel-stop">Cancel</button></div></div>
+          </div>
+        </article>
+      </template>
+    </section>
+
+    <section class="features wrap" id="features" aria-labelledby="features-title">
+      <h2 id="features-title">Find and manage local servers</h2>
+      <div class="feature-grid">
+        <article class="feature-card">
+          <span class="feature-icon" aria-hidden="true"><img class="section-icon" src="public/symbols/feature-search.png" width="21" height="21" alt=""></span>
+          <h3>Find a port in seconds</h3>
+          <p>Search by app, project, tag, port, or PID. Give familiar processes names and tags of your own.</p>
+        </article>
+        <article class="feature-card">
+          <span class="feature-icon" aria-hidden="true"><img class="section-icon" src="public/symbols/feature-open.png" width="21" height="21" alt=""></span>
+          <h3>Open a local address</h3>
+          <p>Jump straight to a development server in your browser from its row in Runs.</p>
+        </article>
+        <article class="feature-card">
+          <span class="feature-icon" aria-hidden="true"><img class="section-icon" src="public/symbols/feature-stop.png" width="21" height="21" alt=""></span>
+          <h3>Free up a port</h3>
+          <p>Stop a process owned by your macOS account after you confirm which one to close.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="about wrap" id="about" aria-labelledby="about-title">
+      <h2 id="about-title">A small app for everyday <span>development.</span></h2>
+      <p class="about-intro">A little more control over your local development environment. Find running servers and their ports right from your Mac’s menu bar.</p>
+      <div class="about-grid">
+        <article>
+          <img class="section-icon" src="public/symbols/about-native.png" width="24" height="24" alt="">
+          <h3>Native to macOS.</h3>
+          <p>Built with Swift and SwiftUI for a familiar, lightweight menu bar experience.</p>
+        </article>
+        <article>
+          <svg class="section-icon about-lock" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+            <defs>
+              <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                <rect x="3.5" y="10" width="17" height="12.5" rx="2"/>
+                <path d="M8 10V6a4 4 0 1 1 8 0v4M12 15v3.4"/>
+              </symbol>
+            </defs>
+            <use href="#i-lock"/>
+          </svg>
+          <h3>Your machine. Your data.</h3>
+          <p>Runs works locally and keeps your server names and tags on your Mac.</p>
+        </article>
+        <article>
+          <img class="section-icon" src="public/symbols/github.png" width="24" height="24" alt="">
+          <h3>Free and open source.</h3>
+          <p>Built to be shared, inspected and improved with the developer community.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="faq wrap" id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Frequently asked questions</h2>
+      <div class="faq-list">
+        <div class="faq-item">
+          <h3><button type="button" class="faq-question" aria-expanded="false" aria-controls="faq-installation">How do I install Runs?<span class="faq-indicator" aria-hidden="true"></span></button></h3>
+          <div class="faq-answer" id="faq-installation" inert><div><p>Open the downloaded DMG, drag Runs to Applications, then launch it from there. Choose Open at Login if you want Runs to start automatically. Click the Runs icon in your menu bar to open the Servers panel. <a href="#download">Go to the download.</a></p></div></div>
+        </div>
+        <div class="faq-item">
+          <h3><button type="button" class="faq-question" aria-expanded="false" aria-controls="faq-compatibility">Which Macs can run it?<span class="faq-indicator" aria-hidden="true"></span></button></h3>
+          <div class="faq-answer" id="faq-compatibility" inert><div><p>Runs requires macOS 14 Sonoma or later. The same download works on Apple Silicon and Intel Macs.</p></div></div>
+        </div>
+        <div class="faq-item">
+          <h3><button type="button" class="faq-question" aria-expanded="false" aria-controls="faq-login">How do I make Runs open at login?<span class="faq-indicator" aria-hidden="true"></span></button></h3>
+          <div class="faq-answer" id="faq-login" inert><div><p>Choose Open at Login the first time you open Runs. You can also change the setting anytime from the gear menu in Runs.</p></div></div>
+        </div>
+        <div class="faq-item">
+          <h3><button type="button" class="faq-question" aria-expanded="false" aria-controls="faq-ports">How do I see what’s using a port?<span class="faq-indicator" aria-hidden="true"></span></button></h3>
+          <div class="faq-answer" id="faq-ports" inert><div><p>Type the port number in the search field. Expand the matching process to see its listening addresses, executable, and launch command.</p></div></div>
+        </div>
+        <div class="faq-item">
+          <h3><button type="button" class="faq-question" aria-expanded="false" aria-controls="faq-processes">Why can’t I see a service or stop it?<span class="faq-indicator" aria-hidden="true"></span></button></h3>
+          <div class="faq-answer" id="faq-processes" inert><div><p>Runs shows TCP listeners visible to your macOS user account. UDP services and processes without a listening TCP socket are outside that view. You can stop a process owned by your account after confirming.</p></div></div>
+        </div>
+        <div class="faq-item">
+          <h3><button type="button" class="faq-question" aria-expanded="false" aria-controls="faq-storage">Where are my names and tags stored?<span class="faq-indicator" aria-hidden="true"></span></button></h3>
+          <div class="faq-answer" id="faq-storage" inert><div><p>Runs saves names and tags locally on your Mac. They reappear when Runs recognizes the same executable or app, project folder, and ports.</p></div></div>
+        </div>
+        <div class="faq-item">
+          <h3><button type="button" class="faq-question" aria-expanded="false" aria-controls="faq-download-source">Where does the download come from?<span class="faq-indicator" aria-hidden="true"></span></button></h3>
+          <div class="faq-answer" id="faq-download-source" inert><div><p>The Download button retrieves runs.dmg from the latest public GitHub release.</p></div></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <p class="copyright">Copyright © 2026 <a href="https://mytrovtsiy.vercel.app">NewBumpEr</a></p>
+      <div class="footer-links">
+        <a href="https://github.com/NewBumpEr/Runs">Source code</a>
+        <a href="https://github.com/NewBumpEr/Runs#license">MIT License</a>
+      </div>
+    </div>
+  </footer>
+  <script>
+    const themeButton = document.querySelector(".theme-toggle");
+    const themeNames = { system: "System", light: "Light", dark: "Dark" };
+    function nextTheme() {
+      const cycle = systemTheme.matches ? ["system", "light", "dark"] : ["system", "dark", "light"];
+      return cycle[(cycle.indexOf(theme) + 1) % cycle.length];
+    }
+
+    function updateThemeButton() {
+      themeButton.title = `${themeNames[theme]} theme`;
+      themeButton.setAttribute("aria-label", `${themeNames[theme]} theme. Switch to ${themeNames[nextTheme()].toLowerCase()} theme`);
+    }
+
+    updateThemeButton();
+    themeButton.addEventListener("click", () => {
+      theme = nextTheme();
+      try { localStorage.setItem("runs-theme", theme); } catch {}
+      applyTheme();
+      updateThemeButton();
+    });
+    systemTheme.addEventListener("change", () => {
+      applyTheme();
+      updateThemeButton();
+    });
+
+    const header = document.querySelector(".site-header");
+    function updateHeader() {
+      header.classList.toggle("is-scrolled", window.scrollY > 24);
+    }
+
+    window.addEventListener("scroll", updateHeader, { passive: true });
+    window.addEventListener("pageshow", updateHeader);
+    updateHeader();
+
+    let expandedQuestion = null;
+
+    function setQuestionExpanded(question, expanded) {
+      question.setAttribute("aria-expanded", String(expanded));
+      document.getElementById(question.getAttribute("aria-controls")).inert = !expanded;
+    }
+
+    for (const question of document.querySelectorAll(".faq-question")) {
+      question.addEventListener("click", () => {
+        const opening = question !== expandedQuestion;
+        if (expandedQuestion) setQuestionExpanded(expandedQuestion, false);
+        expandedQuestion = opening ? question : null;
+        if (opening) setQuestionExpanded(question, true);
+      });
+    }
+
+    const mobileMenu = document.querySelector(".mobile-nav");
+    const menuButton = mobileMenu.querySelector(".menu-toggle");
+    const mobileLinks = mobileMenu.querySelector(".mobile-links");
+
+    function setMenuOpen(open) {
+      menuButton.setAttribute("aria-expanded", String(open));
+      menuButton.setAttribute("aria-label", open ? "Close navigation menu" : "Open navigation menu");
+      mobileLinks.inert = !open;
+    }
+
+    menuButton.addEventListener("click", () => setMenuOpen(mobileLinks.inert));
+    document.addEventListener("click", event => {
+      if (!mobileLinks.inert && (!mobileMenu.contains(event.target) || event.target.closest("a"))) {
+        setMenuOpen(false);
+      }
+    });
+    mobileMenu.addEventListener("keydown", event => {
+      if (event.key === "Escape" && !mobileLinks.inert) {
+        setMenuOpen(false);
+        menuButton.focus();
+      }
+    });
+    matchMedia("(max-width: 720px)").addEventListener("change", event => {
+      if (!event.matches) setMenuOpen(false);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: macos-15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install disk image builder
+        run: python3 -m pip install dmgbuild==1.6.7
+      - name: Import Developer ID certificate
+        shell: bash
+        env:
+          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${APPLE_CERTIFICATE_BASE64:?Developer ID certificate is required}"
+          keychain="$RUNNER_TEMP/runs-signing.keychain-db"
+          password=$(openssl rand -hex 24)
+          certificate="$RUNNER_TEMP/runs-developer-id.p12"
+          trap 'rm -f "$certificate"' EXIT
+          printf '%s' "$APPLE_CERTIFICATE_BASE64" | base64 -D > "$certificate"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$certificate" -P "$APPLE_CERTIFICATE_PASSWORD" -k "$keychain" -T /usr/bin/codesign
+          security list-keychains -d user -s "$keychain"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain"
+      - name: Package universal app and notarize
+        env:
+          RUNS_SIGN_IDENTITY: ${{ secrets.APPLE_SIGN_IDENTITY }}
+          RUNS_NOTARY_APPLE_ID: ${{ secrets.APPLE_NOTARY_APPLE_ID }}
+          RUNS_NOTARY_TEAM_ID: ${{ secrets.APPLE_NOTARY_TEAM_ID }}
+          RUNS_NOTARY_PASSWORD: ${{ secrets.APPLE_NOTARY_PASSWORD }}
+        run: |
+          : "${RUNS_SIGN_IDENTITY:?Developer ID Application identity is required}"
+          Scripts/package-release.sh "${GITHUB_REF_NAME#v}" "$GITHUB_REPOSITORY"
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/runs.dmg dist/Runs-*.zip dist/Runs-*.zip.sha256 dist/runs.rb \
+            --verify-tag --generate-notes --title "Runs ${GITHUB_REF_NAME#v}"
+      - name: Delete temporary signing keychain
+        if: always()
+        run: |
+          keychain="$RUNNER_TEMP/runs-signing.keychain-db"
+          if [[ -f "$keychain" ]]; then
+            security delete-keychain "$keychain"
+          fi
