@@ -49,6 +49,14 @@ struct ListeningProcess: Equatable, Identifiable, Sendable {
 
     var automaticName: String { metadata.appName ?? metadata.projectName ?? name }
 
+    var isSystemServer: Bool {
+        guard let executable = metadata.executable else {
+            return name == "ControlCenter" || name == "rapportd"
+        }
+        return executable.hasPrefix("/System/") || executable.hasPrefix("/usr/libexec/")
+            || executable.hasPrefix("/usr/sbin/")
+    }
+
     var customizationKey: String {
         let source = metadata.appPath ?? metadata.executable ?? name
         let portsKey = ports.map(String.init).joined(separator: ",")

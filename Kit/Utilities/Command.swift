@@ -79,7 +79,6 @@ enum Command {
         )
     }
 
-    // Anonymous output files avoid pipe backpressure and are reclaimed when closed.
     private static func captureFile() throws -> FileHandle {
         var filename = Array(FileManager.default.temporaryDirectory
             .appendingPathComponent("runs-command.XXXXXX").path.utf8CString)

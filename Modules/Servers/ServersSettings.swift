@@ -44,6 +44,7 @@ struct ServersSettings: View {
     let loginItem: LoginItem
     @Binding var appearance: ServersAppearance
     @Binding var showProcessIDs: Bool
+    @Binding var showSystemServers: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
@@ -64,6 +65,7 @@ struct ServersSettings: View {
             .pickerStyle(.menu)
 
             Toggle("Show process IDs", isOn: $showProcessIDs)
+            Toggle("Show system servers", isOn: $showSystemServers)
 
             Divider()
 

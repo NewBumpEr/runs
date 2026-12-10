@@ -52,7 +52,6 @@ final class RunsLaunchDelegate: NSObject, NSApplicationDelegate {
         let defaults = UserDefaults.standard
         guard !defaults.bool(forKey: welcomeKey), !loginItem.opensAtLogin else { return }
 
-        // The disk image is read-only and can be ejected after installation.
         let volume = try? Bundle.main.bundleURL.resourceValues(forKeys: [.volumeIsReadOnlyKey])
         guard volume?.volumeIsReadOnly != true else { return }
 

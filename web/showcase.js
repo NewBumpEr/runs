@@ -251,7 +251,6 @@
   canvas.hidden = false;
   showcase.dataset.waveRenderer = '';
 
-  // Coordinates use proportions so each continuous curve reaches both sides on any screen.
   const waves = [
     { start: .45, colors: ['#9eae9f', '#9bae9e'], curves: [[.13,.22,.18,.26,.30,.39], [.48,.65,.55,.22,.68,.23], [.81,.21,.86,.52,1,.32]] },
     { start: .57, colors: ['#7c9b92', '#5d7e74'], curves: [[.15,.45,.18,.53,.32,.62], [.49,.77,.58,.36,.67,.39], [.79,.40,.88,.76,1,.50]] },

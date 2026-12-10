@@ -41,13 +41,17 @@ final class RunsUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Overview"].exists)
         XCTAssertFalse(app.buttons["Docker"].exists)
         XCTAssertFalse(app.buttons["Git"].exists)
-        XCTAssertTrue(app.textFields["server-search"].exists)
+        let search = app.textFields["server-search"]
+        XCTAssertTrue(search.exists)
+        XCTAssertGreaterThan(refresh.frame.minY, search.frame.maxY)
+        XCTAssertLessThan(refresh.frame.maxX, search.frame.midX)
 
         let settings = app.buttons["Server settings"]
         XCTAssertTrue(settings.exists)
         settings.click()
         XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.checkBoxes["Show process IDs"].exists)
+        XCTAssertTrue(app.checkBoxes["Show system servers"].exists)
         XCTAssertTrue(app.checkBoxes["Open at login"].exists)
         app.buttons["Back to Servers"].click()
         XCTAssertTrue(app.staticTexts["Servers"].waitForExistence(timeout: 5))

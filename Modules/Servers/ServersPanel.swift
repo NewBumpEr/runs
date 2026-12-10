@@ -18,6 +18,7 @@ struct ServersPanel: View {
 
     @AppStorage("servers.appearance") private var appearance = ServersAppearance.system
     @AppStorage("servers.showProcessIDs") private var showProcessIDs = true
+    @AppStorage("servers.showSystemServers") private var showSystemServers = true
     @State private var query = ""
     @State private var expanded: String?
     @State private var processToStop: ListeningProcess?
@@ -52,9 +53,11 @@ struct ServersPanel: View {
                 serverList
             case .settings:
                 ScrollView {
-                    ServersSettings(monitor: monitor, loginItem: loginItem,
-                                    appearance: $appearance, showProcessIDs: $showProcessIDs)
-                        .padding(16)
+                    ServersSettings(
+                        monitor: monitor, loginItem: loginItem, appearance: $appearance,
+                        showProcessIDs: $showProcessIDs, showSystemServers: $showSystemServers
+                    )
+                    .padding(16)
                 }
             case .editor(let process):
                 ScrollView {
@@ -77,47 +80,40 @@ struct ServersPanel: View {
         .background(WindowAppearance(colorScheme: appearance.resolved))
         .environment(\.colorScheme, appearance.resolved)
         .preferredColorScheme(appearance.resolved)
+        .onChange(of: showSystemServers) { _, show in
+            if !show, processToStop?.isSystemServer == true { processToStop = nil }
+        }
     }
 
     private var header: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 9) {
-                if page.showsServers {
-                    Button { page = .servers } label: {
-                        Image(nsImage: NSApp.applicationIconImage)
-                            .resizable()
-                            .interpolation(.high)
-                            .scaledToFit()
-                            .frame(width: 30, height: 30)
-                    }
-                    .buttonStyle(.plain)
-                    .help("Runs")
-                    .accessibilityLabel("Runs")
-                } else {
-                    IconButton(symbol: "chevron.left", title: "Back to Servers") { page = .servers }
-                }
-
-                Text(page.showsServers ? "Runs" : page.title)
-                    .font(.system(size: 16, weight: .semibold))
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                if page.showsServers {
-                    IconButton(symbol: "arrow.clockwise", title: "Refresh servers") { monitor.refresh() }
-                        .keyboardShortcut("r", modifiers: .command)
-                        .disabled(monitor.isRefreshing)
-                }
-                IconButton(symbol: "gearshape", title: "Server settings") { page = .settings }
-                    .keyboardShortcut(",", modifiers: .command)
-                IconButton(symbol: "power", title: "Quit Runs") { NSApp.terminate(nil) }
-                    .keyboardShortcut("q", modifiers: .command)
-            }
-            .padding(.horizontal, 15)
-            .padding(.vertical, 11)
-
+        HStack(spacing: 9) {
             if page.showsServers {
-                tabs
+                Button { page = .servers } label: {
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFit()
+                        .frame(width: 30, height: 30)
+                }
+                .buttonStyle(.plain)
+                .help("Runs")
+                .accessibilityLabel("Runs")
+            } else {
+                IconButton(symbol: "chevron.left", title: "Back to Servers") { page = .servers }
             }
+
+            Text(page.showsServers ? "Runs" : page.title)
+                .font(.system(size: 16, weight: .semibold))
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            IconButton(symbol: "gearshape", title: "Server settings") { page = .settings }
+                .keyboardShortcut(",", modifiers: .command)
+            IconButton(symbol: "power", title: "Quit Runs") { NSApp.terminate(nil) }
+                .keyboardShortcut("q", modifiers: .command)
         }
+        .frame(minHeight: 30)
+        .padding(.horizontal, 15)
+        .padding(.vertical, 11)
     }
 
     private var tabs: some View {
@@ -135,11 +131,12 @@ struct ServersPanel: View {
             Spacer()
         }
         .padding(.horizontal, 15)
-        .padding(.bottom, 10)
     }
 
     private var serverList: some View {
         VStack(spacing: 0) {
+            tabs.padding(.top, 10)
+
             searchField
                 .padding(.horizontal, 15)
                 .padding(.top, 12)
@@ -196,9 +193,10 @@ struct ServersPanel: View {
     }
 
     private var filteredProcesses: [ListeningProcess] {
+        let visible = showSystemServers ? monitor.processes : monitor.processes.filter { !$0.isSystemServer }
         let term = searchTerm
-        guard !term.isEmpty else { return monitor.processes }
-        return monitor.processes.filter { process in
+        guard !term.isEmpty else { return visible }
+        return visible.filter { process in
             let fields = [monitor.displayName(for: process), process.automaticName, process.name,
                           String(process.pid)] + monitor.customization(for: process).tags
                 + process.ports.map { ":\($0)" }
@@ -225,10 +223,26 @@ struct ServersPanel: View {
                     .accessibilityLabel("Last scan at \(date.formatted(date: .omitted, time: .shortened))")
             }
         }
+        .frame(height: 34)
+        .frame(maxWidth: .infinity)
+        .overlay(alignment: .leading) {
+            if page.showsServers {
+                Button(action: monitor.refresh) {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 12, weight: .medium))
+                        .frame(width: 27, height: 27)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Refresh servers")
+                .accessibilityLabel("Refresh servers")
+                .keyboardShortcut("r", modifiers: .command)
+                .disabled(monitor.isRefreshing)
+            }
+        }
         .font(.caption)
         .foregroundStyle(.secondary)
         .padding(.horizontal, 15)
-        .frame(height: 34)
     }
 
     private func confirmationPanel(for process: ListeningProcess) -> some View {

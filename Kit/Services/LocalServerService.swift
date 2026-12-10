@@ -18,7 +18,6 @@ enum LocalServerService {
             var scanStart = timeval()
             gettimeofday(&scanStart, nil)
             let result = try Command.run("/usr/sbin/lsof", ["-nP", "-iTCP", "-sTCP:LISTEN", "-Fpcuftn"])
-            // lsof exits 1 when nothing matches.
             if result.code == 1, result.output.isEmpty,
                result.error.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return [] }
             return parse(try result.checked("Couldn’t read listening TCP sockets")).map { process in

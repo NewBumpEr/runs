@@ -1,4 +1,4 @@
-name: Build and test
+name: build
 
 on:
   push:
@@ -9,6 +9,7 @@ permissions:
 
 jobs:
   test:
+    name: build
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4

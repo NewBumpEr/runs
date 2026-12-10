@@ -2,14 +2,14 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-version=${1:-1.0.0}
+version=${1:-1.0.1}
 repository=${2:-${GITHUB_REPOSITORY:-NewBumpEr/Runs}}
 output=${RUNS_OUTPUT_DIR:-"$root/dist"}
 build_number=${GITHUB_RUN_NUMBER:-1}
 
 if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
    [[ ! "$repository" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
-    echo "Usage: $0 VERSION OWNER/REPOSITORY (example: 1.0.0 NewBumpEr/Runs)" >&2
+    echo "Usage: $0 VERSION OWNER/REPOSITORY (example: 1.0.1 NewBumpEr/Runs)" >&2
     exit 2
 fi
 

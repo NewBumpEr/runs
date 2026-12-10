@@ -45,10 +45,16 @@ struct ServersView: View {
             .background(.background, in: RoundedRectangle(cornerRadius: 12))
             .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.10)) }
         } else if monitor.scanError == nil && monitor.lastUpdated != nil {
-            EmptyState(icon: isFiltered ? "magnifyingglass" : "server.rack",
-                       title: isFiltered ? "No matching servers" : "No TCP listeners",
-                       message: isFiltered ? "Try a different name, port, or tag." :
-                            "Start a local server to see its listening ports here.")
+            if isFiltered {
+                EmptyState(icon: "magnifyingglass", title: "No matching servers",
+                           message: "Try a different name, port, or tag.")
+            } else if !monitor.processes.isEmpty {
+                EmptyState(icon: "server.rack", title: "System servers are hidden",
+                           message: "Turn on Show system servers in Settings to see them.")
+            } else {
+                EmptyState(icon: "server.rack", title: "No TCP listeners",
+                           message: "Start a local server to see its listening ports here.")
+            }
         }
     }
 

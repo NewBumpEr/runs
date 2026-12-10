@@ -16,7 +16,6 @@ import Testing
 
 struct RunsTests {
     @Test func findsAndStopsOwnedTCPListener() async throws {
-        // Use a child process so the test never stops an existing system service.
         let port = try availableTCPPort()
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/nc")
@@ -39,11 +38,25 @@ struct RunsTests {
         let listener = try #require(observed)
         #expect(listener.ports == [port])
         #expect(listener.canStop)
+        #expect(!listener.isSystemServer)
         #expect(listener.metadata.executable?.hasSuffix("/nc") == true)
         #expect(listener.preferredListener?.browserURL?.port == port)
         #expect(try await LocalServerService.details(listener).command?.contains(String(port)) == true)
         try await LocalServerService.stop(listener)
         #expect(try await LocalServerService.list().contains { $0.id == listener.id } == false)
+    }
+
+    @Test(arguments: [
+        ("ControlCenter", "/System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter"),
+        ("rapportd", "/usr/libexec/rapportd")
+    ])
+    func recognizesSystemServersOwnedByTheCurrentUser(name: String, executable: String) {
+        let process = ListeningProcess(pid: 100, name: name, owner: getuid(), listeners: [],
+                                       identity: nil, metadata: ProcessMetadata(executable: executable))
+        let withoutPath = ListeningProcess(pid: 100, name: name, owner: getuid(), listeners: [], identity: nil)
+
+        #expect(process.isSystemServer)
+        #expect(withoutPath.isSystemServer)
     }
 
     @Test func constructsAnIPv6LoopbackURLForWildcardListeners() throws {

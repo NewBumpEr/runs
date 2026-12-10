@@ -57,12 +57,12 @@ With Xcode selected and a Python virtual environment active, run the following c
 
 ```sh
 python3 -m pip install dmgbuild==1.6.7
-./Scripts/package-release.sh 1.0.0 NewBumpEr/runs
+./Scripts/package-release.sh 1.0.1 NewBumpEr/runs
 ```
 
 The script writes the universal DMG, ZIP, checksum, and Homebrew cask to <code>dist/</code>. Local builds use ad hoc signing by default. To sign and notarize locally, set <code>RUNS_SIGN_IDENTITY</code> and <code>RUNS_NOTARY_PROFILE</code>.
 
-The [Release workflow](.github/workflows/release.yml) packages and publishes notarized builds when a version tag such as <code>v1.0.0</code> is pushed. Configure its Apple signing and notarization secrets before pushing the tag.
+The [Release workflow](.github/workflows/release.yml) packages and publishes notarized builds when a version tag such as <code>v1.0.1</code> is pushed. Configure its Apple signing and notarization secrets before pushing the tag.
 
 </details>
 

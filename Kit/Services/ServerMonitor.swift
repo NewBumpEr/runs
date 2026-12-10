@@ -108,7 +108,6 @@ final class ServerMonitor {
             stoppingProcesses.remove(process.id)
 
             if isRefreshing {
-                // The scan already in progress may predate the stop.
                 needsRescan = true
             } else {
                 refresh()
