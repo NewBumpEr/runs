@@ -7,10 +7,16 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && 'master-build-and-release' || github.run_id }}
+  queue: max
+
 jobs:
   test:
     name: build
     runs-on: macos-15
+    outputs:
+      publish: ${{ steps.release_policy.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode
@@ -19,3 +25,18 @@ jobs:
         run: |
           xcodebuild -project Runs.xcodeproj -scheme Runs -destination 'platform=macOS' \
             -derivedDataPath "${RUNNER_TEMP}/RunsBuild" -only-testing:RunsTests test
+      - name: Check whether to publish a release
+        id: release_policy
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        run: |
+          if [[ $(git log -1 --format=%s) == update ]]; then
+            echo 'Skipping release for commit subject: update'
+          else
+            echo 'publish=true' >> "$GITHUB_OUTPUT"
+          fi
+  release:
+    if: needs.test.outputs.publish == 'true'
+    needs: test
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml

@@ -24,7 +24,7 @@
 
 Requires **macOS 14 Sonoma or later**. The universal build supports **Apple Silicon and Intel**.
 
-1. Get `runs.dmg` from [GitHub Releases](https://github.com/NewBumpEr/runs/releases) when a build is available.
+1. Download `runs.dmg` from the [latest release](https://github.com/NewBumpEr/runs/releases/latest).
 2. Open the disk image, drag **Runs** to **Applications**, and launch it from there.
 3. Choose **Open at Login** if you want Runs to start automatically when you sign in. You can change this anytime in Runs Settings.
 
@@ -62,7 +62,9 @@ python3 -m pip install dmgbuild==1.6.7
 
 The script writes the universal DMG, ZIP, checksum, and Homebrew cask to <code>dist/</code>. Local builds use ad hoc signing by default. To sign and notarize locally, set <code>RUNS_SIGN_IDENTITY</code> and <code>RUNS_NOTARY_PROFILE</code>.
 
-The [Release workflow](.github/workflows/release.yml) packages and publishes notarized builds when a version tag such as <code>v1.0.1</code> is pushed. Configure its Apple signing and notarization secrets before pushing the tag.
+When a push to <code>master</code> passes the integration tests, the [Release workflow](.github/workflows/release.yml) builds the universal app with ad hoc signing and publishes it without Apple notarization. GitHub Actions increments the patch version from the latest version tag, creates the new tag, and attaches the build files to the release.
+
+A push whose newest commit has the exact subject <code>update</code> runs the integration tests and skips the release. You can still add a commit description below the subject.
 
 </details>
 
